@@ -1,0 +1,102 @@
+\section{Related Work}
+\label{sec:related}
+
+We discuss related work in private inference, verifiable computation, model fingerprinting, and TEE for machine learning.
+
+\subsection{Private Inference}
+
+Cryptographic approaches enable inference without revealing model weights or user data to the compute provider:
+
+\textbf{Homomorphic Encryption.} CrypTFlow2~\cite{rathee2020cryptflow2}, Delphi~\cite{mishra2020delphi}, and GAZELLE~\cite{juvekar2018gazelle} encrypt both data and model, enabling computation on ciphertext. Provides strongest theoretical privacy but imposes 100-1000$\times$ overhead. Recent work BOLT~\cite{patel2024bolt} reduces overhead to 50$\times$ but remains impractical for large models.
+
+\textbf{Secure Multi-Party Computation.} SecureML~\cite{mohassel2017secureml}, MiniONN~\cite{liu2017minionn}, and ABY3~\cite{mohassel2018aby3} distribute computation across multiple parties. No single party sees data or model, but communication overhead is prohibitive (1000$\times$ slowdown) and requires multiple non-colluding parties.
+
+\textbf{Hybrid Approaches.} DELPHI~\cite{mishra2020delphi} combines HE and MPC, reducing overhead to 20-50$\times$ but still far from real-time for large models.
+
+\textbf{Comparison:} Our TEE-based approach trades off theoretical guarantees (trust hardware) for practical performance ($<$7\% overhead). For applications where hardware trust is acceptable, TEE provides 100-1000$\times$ better performance than cryptographic alternatives.
+
+\subsection{Verifiable Computation}
+
+Zero-knowledge proofs enable cryptographic verification of computation correctness:
+
+\textbf{ZK-SNARKs for ML.} zkCNN~\cite{liu2021zkcnn}, vCNN~\cite{zhang2020vcnn}, and ZEN~\cite{zhang2021zen} generate proofs that neural network inference was computed correctly. Provides public verifiability (anyone can verify) but proof generation takes hours for small models, impractical for production inference.
+
+\textbf{Probabilistic Verification.} SLALOM~\cite{tramer2019slalom} verifies random subset of computation, providing statistical guarantees. Reduces overhead to 10-20$\times$ but still too high for real-time inference.
+
+\textbf{Verifiable Outsourced Computation.} Pinocchio~\cite{parno2013pinocchio}, Geppetto~\cite{costello2015geppetto}, and TruSet~\cite{wahby2018truset} enable verification of general computation but don't scale to deep learning workloads.
+
+\textbf{Comparison:} TEE provides hardware-rooted verification with negligible overhead, but requires trusting hardware manufacturer. ZK-SNARKs provide trustless verification but impractical overhead. Trade-off depends on application requirements.
+
+\subsection{Model Fingerprinting and Verification}
+
+Behavioral approaches infer model identity from observable outputs:
+
+\textbf{Model Fingerprinting.} Lukas et al.~\cite{lukas2019deep} use adversarial examples as fingerprints to identify models. Adi et al.~\cite{adi2018turning} embed watermarks during training. Intellectual property protection, but gameable by sophisticated adversaries.
+
+\textbf{Model Extraction Detection.} Tramèr et al.~\cite{tramer2016stealing} detect model stealing through query patterns. Juuti et al.~\cite{juuti2019prada} use probabilistic fingerprinting. Focuses on detecting theft, not verifying identity.
+
+\textbf{Capability Testing.} Benchmark evaluation (MMLU~\cite{hendrycks2021mmlu}, BIG-Bench~\cite{srivastava2022bigbench}) can infer model size/quality. Indirect and expensive (requires many queries).
+
+\textbf{Comparison:} Our cryptographic verification provides direct proof of model identity, not statistical inference. Complementary approaches: behavioral testing can detect if model behavior changed even with same weights (fine-tuning, adapter layers).
+
+\subsection{TEE for Machine Learning}
+
+Prior work applies TEEs to ML workloads:
+
+\textbf{CPU TEE-Based Systems.} Ryoan~\cite{hunt2016ryoan}, VC3~\cite{schuster2015vc3}, and Opaque~\cite{zheng2017opaque} use Intel SGX for data processing. Limited to small models due to SGX memory constraints (128-256 MB).
+
+\textbf{GPU TEE Systems.} SLALOM~\cite{tramer2019slalom} uses untrusted GPU with CPU TEE verification. Privado~\cite{tian2022privado} proposes confidential inference on mobile GPUs. LITE~\cite{yudha2022lite} designs low-cost GPU TEE. Our work is first to comprehensively evaluate production GPU TEEs (NVIDIA H100/H200) for large language models.
+
+\textbf{Performance Studies.} Zhu et al.~\cite{zhu2024confidential} benchmark Hopper GPU TEE performance. We build on their work, extending to H200 and focusing on verification use cases (model substitution detection, audit trails).
+
+\textbf{Confidential Computing Frameworks.} dstack~\cite{zhou2025dstack} provides zero-trust framework with portable containers and blockchain governance. Azure Confidential Computing~\cite{russinovich2023confidential}, Google Confidential VMs, and AWS Nitro Enclaves offer cloud-based TEE infrastructure. Our work focuses on AI-specific verification needs.
+
+\subsection{AI Transparency and Accountability}
+
+Regulatory and ethical frameworks for AI transparency:
+
+\textbf{Model Cards.} Mitchell et al.~\cite{mitchell2019model} propose standardized documentation for ML models. Valuable for disclosure but no enforcement mechanism---providers can lie or omit information.
+
+\textbf{AI Auditing.} Raji et al.~\cite{raji2020closing} discuss challenges in auditing AI systems. Metaxa et al.~\cite{metaxa2021auditing} survey auditing approaches. Current audits require trusting providers' self-reports or expensive reverse engineering. Our system enables cryptographic auditing without trust.
+
+\textbf{Algorithmic Accountability.} Diakopoulos~\cite{diakopoulos2016accountability} argues for algorithmic transparency. Barocas et al.~\cite{barocas2017fairness} discuss fairness considerations. Our work provides technical infrastructure for accountability---cryptographic proof of what algorithm ran, not just documentation.
+
+\textbf{Regulatory Frameworks.} EU AI Act~\cite{euaiact2024} mandates transparency and audit trails for high-risk AI. FDA guidance on medical AI requires documentation. Our system provides compliance infrastructure.
+
+\subsection{Federated Learning and Secure Aggregation}
+
+Distributed learning with privacy:
+
+\textbf{Secure Aggregation.} Bonawitz et al.~\cite{bonawitz2017practical} design cryptographic aggregation for federated learning. Protects individual updates but doesn't verify aggregator honesty.
+
+\textbf{Byzantine-Robust Aggregation.} Blanchard et al.~\cite{blanchard2017machine} and Yin et al.~\cite{yin2018byzantine} design aggregation rules robust to malicious clients. But assumes honest aggregator.
+
+\textbf{Verifiable Aggregation.} Xu et al.~\cite{xu2019hybridalpha} use cryptographic commitments for verifiable aggregation. High overhead (100$\times$) limits practicality.
+
+\textbf{TEE for FL.} Hao et al.~\cite{hao2019efficient} propose TEE-based federated learning. Mo et al.~\cite{mo2021darknetz} use TEE for privacy-preserving FL. Our work focuses on inference verification, but techniques apply to FL aggregation (future work).
+
+\subsection{Differential Privacy for ML}
+
+Algorithmic privacy guarantees:
+
+\textbf{DP-SGD.} Abadi et al.~\cite{abadi2016deep} introduce differentially private training. Provides formal privacy but degrades model utility. Many improvements proposed~\cite{papernot2020tempered,de2022unlocking} but utility gap remains.
+
+\textbf{Private Inference.} Tramèr and Boneh~\cite{tramer2021differentially} apply DP to inference. Protects training data but adds noise to outputs.
+
+\textbf{Synergy with TEE.} Our system can combine DP and TEE: TEE protects query confidentiality, DP protects training data. Lower DP noise needed (better utility) due to TEE's infrastructure guarantees. Open problem to formalize this trade-off (Section~\ref{sec:discussion}).
+
+\subsection{Positioning and Distinctions}
+
+Our work makes several distinct contributions:
+
+\textbf{1. Focus on Runtime Verification.} Prior TEE-ML work emphasizes privacy. We focus on \emph{verifiability}---proving which model ran, with what configuration. This addresses accountability gap in AI governance.
+
+\textbf{2. Trust Hierarchy Framework.} We systematically categorize verification approaches (Level 0-2) and map them to use cases. Provides principled framework for practitioners to select appropriate verification level.
+
+\textbf{3. Comprehensive Evaluation.} First work to evaluate model substitution detection, configuration integrity verification, and audit trail practicality on production GPU TEEs. Prior work focuses on performance, we focus on security properties.
+
+\textbf{4. AI Safety Perspective.} We position TEE-GPU as infrastructure for AI safety, not just performance optimization. Connects hardware security to algorithmic fairness, accountability, and transparency.
+
+\textbf{5. Honest Limitations.} We explicitly discuss what TEE does not solve (training verification, model correctness, hardware vulnerabilities) and identify open research problems for the ML community.
+
+Our work builds on foundations from cryptography, systems, and TEE research, but addresses a distinct problem: how to make AI model identity and inference verifiable in practice for high-stakes applications.

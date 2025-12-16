@@ -1,0 +1,73 @@
+% ICML 2025 Paper Template
+\documentclass{article}
+
+% Use the ICML style
+\usepackage{icml2025}
+
+% Packages
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{algorithm}
+\usepackage{algorithmic}
+\usepackage{hyperref}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{subcaption}
+\usepackage{multirow}
+
+% Custom commands
+\newcommand{\tee}{\textsc{TEE}}
+\newcommand{\teegpu}{\textsc{TEE-GPU}}
+\newcommand{\llm}{\textsc{LLM}}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+
+\icmltitlerunning{Runtime Verifiable AI: Cryptographic Proof of Model Identity}
+
+\begin{document}
+
+\twocolumn[
+\icmltitle{Runtime Verifiable AI: Cryptographic Proof of Model Identity and Inference Correctness}
+
+\icmlsetsymbol{equal}{*}
+
+\begin{icmlauthorlist}
+\icmlauthor{Anonymous Author}{equal,first}
+\end{icmlauthorlist}
+
+\icmlaffiliation{first}{Anonymous Institution}
+
+\icmlcorrespondingauthor{Anonymous Author}{anonymous@example.com}
+
+\icmlkeywords{Machine Learning, ICML, Trusted Execution Environments, AI Safety, Verifiable Computation, Confidential Computing}
+
+\vskip 0.3in
+
+\begin{abstract}
+When users interact with AI systems like ChatGPT, they have no cryptographic proof of which model is actually processing their queries. Service providers can substitute models to reduce costs, apply hidden demographic-based filters, or serve backdoored models to targeted users---all without detection. This \emph{model identity problem} undermines trust, accountability, and safety in AI systems. Current approaches rely on either trusting provider claims or expensive behavioral testing that provides only indirect, statistical guarantees.
+
+We introduce a framework for \emph{runtime verifiable AI} using Trusted Execution Environments (TEEs) on GPUs. Our system provides hardware-rooted cryptographic attestation that proves: (1) which specific model is running, (2) the exact inference configuration used, and (3) that outputs genuinely came from that model---all while preserving query privacy. We present a trust hierarchy that categorizes AI verification approaches into three levels, from no verification (status quo) to cryptographic verification (our approach).
+
+Through comprehensive experiments on NVIDIA H200 GPUs, we demonstrate that cryptographic verification adds less than 7\% overhead for typical conversational AI workloads, with near-zero overhead for large models and long sequences. Our model substitution detection experiments show 100\% detection accuracy with 5ms attestation overhead. We further show how runtime verification enables new capabilities including tamper-evident audit trails, privacy-preserving forensics, and accountable AI infrastructure.
+
+This work establishes TEE-GPU as practical infrastructure for trustworthy AI, addressing a critical gap between algorithmic AI safety research and deployment reality. We conclude with a research agenda highlighting open problems in verified training, Byzantine-robust aggregation, and privacy-utility trade-offs.
+\end{abstract}
+
+]
+
+\printAffiliationsAndNotice{}
+
+\input{sections/01-introduction}
+\input{sections/02-background}
+\input{sections/03-framework}
+\input{sections/04-system}
+\input{sections/05-evaluation}
+\input{sections/06-discussion}
+\input{sections/07-related}
+\input{sections/08-conclusion}
+
+\bibliography{references}
+\bibliographystyle{icml2025}
+
+\end{document}

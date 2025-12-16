@@ -1,0 +1,73 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+The AI industry faces a verification crisis. Users cannot cryptographically verify which model they are interacting with, what configuration is being used, or whether outputs are authentic. This gap between algorithmic AI safety research and deployment reality undermines trust, accountability, and governance in high-stakes applications.
+
+This paper introduces \emph{runtime verifiable AI} using Trusted Execution Environments on GPUs. We make four key contributions:
+
+\textbf{1. Trust Hierarchy Framework.} We formalize three levels of AI verification---from no verification (status quo) to cryptographic verification (our approach)---and map real-world use cases to required trust levels. This framework helps practitioners balance security, performance, and complexity.
+
+\textbf{2. System Design.} We present an architecture combining TEE attestation, end-to-end encryption, and tamper-evident audit trails. Our attestation protocol provides hardware-rooted proof of model identity, code integrity, and configuration---all while preserving query privacy.
+
+\textbf{3. Comprehensive Evaluation.} Through experiments on NVIDIA H200 GPUs, we demonstrate:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item 100\% detection of model substitution attacks with negligible overhead (5ms)
+    \item Less than 7\% overhead for typical conversational AI workloads
+    \item Near-zero overhead for large models (70B+ parameters)
+    \item Practical audit trail generation for regulatory compliance
+\end{itemize}
+
+\textbf{4. Research Agenda.} We identify open problems in verified training, Byzantine-robust aggregation, privacy-utility trade-offs, and TEE-assisted interpretability, providing a roadmap for the ML research community.
+
+\subsection{Broader Impact}
+
+Runtime verifiable AI has implications beyond technical performance:
+
+\textbf{Regulatory Compliance.} Provides technical infrastructure for EU AI Act, FDA medical AI regulations, and financial services compliance requirements. Reduces compliance costs through automated verification.
+
+\textbf{Market Dynamics.} Enables premium pricing for verifiable AI services. Competitive pressure may drive adoption as high-stakes customers demand verification capabilities.
+
+\textbf{Power Rebalancing.} Shifts power from AI providers to users by making trust verifiable rather than assumed. Enables algorithmic accountability through cryptographic evidence.
+
+\textbf{Research Enablement.} TEE-assisted interpretability (Section~\ref{sec:discussion}) could enable safety research on proprietary models without violating IP, accelerating progress on AI alignment and robustness.
+
+\subsection{Limitations and Future Work}
+
+Our work focuses on inference-time verification for large language models. Important limitations remain:
+
+\textbf{Training Verification.} Proving training provenance (which data, which procedure) requires coordinated multi-node attestation and remains an open challenge.
+
+\textbf{Model Correctness.} We verify model \emph{identity}, not \emph{quality}. Detecting backdoors, bias, or safety issues requires complementary algorithmic techniques.
+
+\textbf{Hardware Trust.} Our system requires trusting TEE hardware manufacturers. While reasonable for most applications, ultra-high-stakes scenarios may require additional defenses.
+
+Future work should explore these limitations, particularly the synergy between TEE guarantees and algorithmic safety techniques.
+
+\subsection{Call to Action}
+
+Just as HTTPS transformed web security by making trust verifiable through cryptographic certificates, TEE-GPU can transform AI by making model identity and inference verifiable through hardware attestation. We urge the machine learning community to:
+
+\textbf{1. Adopt Verification-First Thinking.} Design AI systems with verifiability as a first-class requirement, not an afterthought. Consider what claims should be verifiable and how to provide cryptographic proof.
+
+\textbf{2. Explore Novel Applications.} TEE-GPU enables new capabilities beyond traditional ML: verifiable AI marketplaces, privacy-preserving federated learning with accountability, forensic-ready autonomous systems. What other applications become possible?
+
+\textbf{3. Develop Complementary Techniques.} Combine TEE infrastructure guarantees with algorithmic safety techniques. How can differential privacy, robust aggregation, and formal verification leverage TEE capabilities?
+
+\textbf{4. Push for Open Standards.} Advocate for open TEE specifications, diverse hardware vendors, and interoperable attestation formats. Avoid vendor lock-in and single points of failure.
+
+\textbf{5. Bridge Usability and Security.} Develop user-friendly verification interfaces that make cryptographic guarantees accessible to non-experts. Security without usability serves no one.
+
+The path to trustworthy AI infrastructure requires both algorithmic innovation and systems-level thinking. This work demonstrates that runtime verification is not only necessary for AI safety, but also practical with modern hardware. The question is no longer whether we can verify AI, but whether we will choose to demand it.
+
+\subsection*{Reproducibility Statement}
+
+To facilitate reproducibility and future research:
+
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \textbf{Code:} We will open-source our implementation, including attestation protocol, verification client, and audit trail system (upon acceptance).
+    \item \textbf{Data:} We use publicly available datasets (ShareGPT, LMSYS-Chat, MMLU) and open-source models (Llama-3.1, Phi-3).
+    \item \textbf{Hardware:} NVIDIA H200 GPUs with TEE mode enabled. We provide detailed configuration and setup instructions.
+    \item \textbf{Experimental Protocols:} Complete experimental protocols, including hyperparameters, sample queries, and verification procedures, will be published.
+\end{itemize}
+
+We encourage the community to reproduce our results, extend our framework, and explore new applications of runtime verifiable AI.

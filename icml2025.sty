@@ -1,0 +1,46 @@
+% ICML 2025 Style File (Placeholder)
+% For the actual submission, download the official ICML 2025 style from:
+% https://icml.cc/Conferences/2025/StyleAuthorInstructions
+
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{icml2025}[2024/10/22 ICML 2025 Placeholder Style]
+
+% This is a minimal placeholder. Replace with official ICML 2025 style for submission.
+% For now, we use a standard article-based format.
+
+\RequirePackage{times}
+\RequirePackage{helvet}
+\RequirePackage{courier}
+\RequirePackage{url}
+\RequirePackage{graphicx}
+\RequirePackage{amsmath}
+\RequirePackage{amsfonts}
+\RequirePackage{algorithm}
+\RequirePackage{algorithmic}
+
+% Page layout
+\setlength{\oddsidemargin}{0in}
+\setlength{\evensidemargin}{0in}
+\setlength{\topmargin}{0in}
+\setlength{\headheight}{0in}
+\setlength{\headsep}{0in}
+\setlength{\textwidth}{6.5in}
+\setlength{\textheight}{9in}
+
+% Title and author commands (simplified)
+\newcommand{\icmltitle}[1]{\title{#1}}
+\newcommand{\icmltitlerunning}[1]{\def\@shorttitle{#1}}
+\newcommand{\icmlsetsymbol}[2]{}
+\newenvironment{icmlauthorlist}{}{}
+\newcommand{\icmlauthor}[2]{\author{#1}}
+\newcommand{\icmlaffiliation}[2]{}
+\newcommand{\icmlcorrespondingauthor}[2]{}
+\newcommand{\icmlkeywords}[1]{\def\@keywords{#1}}
+\newcommand{\printAffiliationsAndNotice}{}
+
+% Abstract environment
+\renewenvironment{abstract}%
+  {\begin{center}\textbf{Abstract}\end{center}\begin{quote}}%
+  {\end{quote}}
+
+\endinput

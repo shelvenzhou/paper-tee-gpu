@@ -1,0 +1,117 @@
+\section{Background}
+\label{sec:background}
+
+This section provides necessary background on Trusted Execution Environments, GPU confidential computing, and our threat model.
+
+\subsection{Trusted Execution Environments}
+
+A Trusted Execution Environment (\tee) is a hardware-based security mechanism that creates an isolated execution environment where code and data are protected from unauthorized access, including from the operating system and hypervisor. TEEs provide three key capabilities:
+
+\textbf{Isolated Execution.} Code runs in a protected memory region that cannot be accessed by privileged software. Even the host OS, hypervisor, or physical hardware owner cannot inspect or modify TEE contents during execution.
+
+\textbf{Sealed Storage.} Data can be encrypted with keys bound to specific code identity, ensuring that only authorized code can decrypt the data. This enables persistent storage of secrets across TEE restarts.
+
+\textbf{Remote Attestation.} TEEs can generate cryptographically signed reports (attestation) that prove to remote parties what code is running and on what hardware. Attestation reports include measurements (cryptographic hashes) of the loaded code and hardware identity.
+
+\subsection{CPU TEEs: Intel SGX and TDX}
+
+Intel Software Guard Extensions (SGX)~\cite{costan2016intel} pioneered application-level TEEs through \emph{enclaves}---isolated memory regions at the process level. However, SGX's limited memory (initially 128MB) and complex programming model hindered adoption for large-scale applications.
+
+Intel Trust Domain Extensions (TDX)~\cite{intel2023tdx} represents the next generation, providing VM-level isolation. Entire virtual machines run as \emph{trust domains} with all memory encrypted and isolated from the hypervisor. TDX uses 256-bit AES-GCM for memory encryption and provides remote attestation through quote generation. The larger isolation granularity (VM vs. process) simplifies development---existing applications can run in TDX VMs without modification.
+
+\subsection{GPU Confidential Computing}
+
+NVIDIA's Hopper architecture (H100, H200) extends TEE capabilities to GPUs~\cite{dhanuskodi2023confidential}. In TEE mode, the GPU operates in an isolated environment where:
+
+\textbf{Data Transfer Encryption.} All data transferred between CPU and GPU is encrypted using \emph{bounce buffers}. Data is never exposed in plaintext outside the CPU-GPU TEE boundary.
+
+\textbf{GPU Memory Isolation.} GPU memory is inaccessible to the hypervisor, other VMs, or even the GPU driver in the host OS.
+
+\textbf{Integrated Attestation.} GPU attestation integrates with CPU TEE attestation (Intel TDX or AMD SEV-SNP), providing end-to-end verification from CPU through GPU.
+
+\textbf{Secure Boot.} The GPU firmware is verified during boot, ensuring only authenticated firmware executes.
+
+The H200 GPU features 141GB of high-bandwidth memory (HBM3) with 4.8 TB/s bandwidth, sufficient for large language models up to 70B parameters without quantization.
+
+\subsection{Performance Characteristics}
+
+Recent evaluation~\cite{zhu2024confidential} of TEE-enabled GPUs shows:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \textbf{Minimal computational overhead:} GPU computation itself has negligible overhead ($<$1\%)
+    \item \textbf{Data transfer bottleneck:} Primary overhead comes from PCIe data transfer encryption (5-10\% for small models)
+    \item \textbf{Decreasing overhead with scale:} Overhead approaches zero as model size and sequence length increase
+    \item \textbf{Throughput preservation:} For 70B models, TEE mode achieves near-identical throughput to non-TEE mode
+\end{itemize}
+
+This performance profile makes TEE-GPU practical for production AI workloads, unlike cryptographic alternatives (ZK-SNARKs, secure MPC) which impose 100-1000× overhead.
+
+\subsection{Threat Model}
+\label{sec:threat-model}
+
+We consider the following adversaries and trust assumptions:
+
+\subsubsection{Adversaries}
+
+\textbf{Malicious Service Provider.} The primary adversary is the AI service provider who controls the infrastructure. They may:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Substitute models to reduce costs or manipulate outputs
+    \item Apply undisclosed configuration changes
+    \item Log or sell user queries
+    \item Fabricate attestation reports (if not using genuine TEE)
+    \item Selectively serve backdoored models to targeted users
+\end{itemize}
+
+\textbf{Compromised Infrastructure.} We assume the cloud provider's hypervisor, host OS, and network may be compromised. However, we trust that:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item TEE hardware provides claimed isolation
+    \item Attestation keys are not compromised
+    \item Hardware manufacturer is honest (no backdoors)
+\end{itemize}
+
+\textbf{External Attackers.} Network attackers may attempt man-in-the-middle attacks, replay attacks, or denial of service. We assume standard cryptographic protections (TLS) for network communication.
+
+\subsubsection{Out of Scope}
+
+The following threats are outside our current scope:
+
+\textbf{Hardware Vulnerabilities.} We do not protect against hardware-level side-channel attacks (Spectre, Meltdown variants) or physical attacks. While serious, these require sophisticated attackers and are being addressed by ongoing hardware improvements.
+
+\textbf{Model Correctness.} We verify model \emph{identity} (which model), not \emph{correctness} (whether the model is good). Backdoored model weights are not detected by our system.
+
+\textbf{Training-Time Attacks.} We focus on inference verification. Training data poisoning, backdoor insertion during training, or training procedure verification are orthogonal problems.
+
+\textbf{Denial of Service.} While TEE prevents data breaches, it does not prevent resource exhaustion attacks. Service availability is addressed through standard techniques (rate limiting, redundancy).
+
+\subsubsection{Trust Assumptions}
+
+Our system requires trusting:
+
+\textbf{TEE Hardware Manufacturers.} We assume NVIDIA, Intel, and AMD do not include backdoors in their TEE implementations. This is a reasonable assumption given regulatory oversight, reputation incentives, and technical difficulty of undetectable backdoors.
+
+\textbf{Open Source Software.} We assume the inference software (PyTorch, vLLM, etc.) and our verification layer do not contain backdoors. This is addressed through open-source publication and reproducible builds.
+
+\textbf{Cryptographic Primitives.} We assume standard cryptography (AES-256, RSA-3072, SHA-256, ECDSA) is secure against polynomial-time adversaries.
+
+\subsection{Comparison with Alternatives}
+
+Table~\ref{tab:approach-comparison} compares our approach with alternative verification methods.
+
+\begin{table}[t]
+\centering
+\caption{Comparison of verification approaches for AI systems}
+\label{tab:approach-comparison}
+\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Approach} & \textbf{Overhead} & \textbf{Real-time} & \textbf{Privacy} & \textbf{Crypto-proof} \\
+\midrule
+Trust provider & 0\% & \checkmark & \ding{55} & \ding{55} \\
+Behavioral test & 50-200\% & \ding{55} & \ding{55} & \ding{55} \\
+ZK-SNARK & 10000\%+ & \ding{55} & \checkmark & \checkmark \\
+Secure MPC & 1000\%+ & \ding{55} & \checkmark & \checkmark \\
+\textbf{TEE-GPU (ours)} & \textbf{$<$7\%} & \checkmark & \checkmark & \checkmark \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Our approach uniquely combines cryptographic proof with real-time verification and query privacy at practical overhead levels.

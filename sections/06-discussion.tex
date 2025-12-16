@@ -1,0 +1,293 @@
+\section{Discussion}
+\label{sec:discussion}
+
+This section discusses what TEE-GPU enables for AI safety, honest limitations, and open research problems.
+
+\subsection{What TEE-GPU Enables}
+
+Runtime verifiable AI addresses critical gaps in current AI safety and governance:
+
+\subsubsection{Shift from Trust to Verification}
+
+Current AI systems require users to trust provider claims. Our system enables cryptographic verification, shifting the paradigm from "trust us" to "verify yourself."
+
+\textbf{Concrete Impact:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \textbf{Healthcare:} Hospitals can prove they used FDA-approved model versions, reducing liability
+    \item \textbf{Finance:} Banks can demonstrate algorithmic trading decisions followed regulations
+    \item \textbf{Legal:} Courts can admit AI evidence with cryptographic proof of authenticity
+    \item \textbf{Content Moderation:} Platforms can prove moderation decisions followed stated policies
+\end{itemize}
+
+\subsubsection{Privacy-Preserving Accountability}
+
+Traditional accountability requires revealing data to auditors. Our selective disclosure mechanism enables verification without data access.
+
+\textbf{Example:} Healthcare regulator audits AI diagnosis system for racial bias. With TEE-GPU:
+\begin{enumerate}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Regulator verifies all patients got same model/configuration (attestation reports)
+    \item Patient data remains encrypted (only hashes in attestation)
+    \item No HIPAA violation, but full accountability achieved
+\end{enumerate}
+
+This solves the transparency/privacy dilemma that has hindered AI governance.
+
+\subsubsection{Decentralized AI Governance}
+
+Smart contracts can enforce AI governance policies without centralized authority:
+
+\textbf{Verifiable AI Marketplace:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Model providers commit to specific versions on-chain
+    \item Users pay only if attestation proves correct model was used
+    \item Smart contract automatically handles disputes
+    \item No central arbiter needed (trustless infrastructure)
+\end{itemize}
+
+This enables new business models for AI services with built-in accountability.
+
+\subsubsection{Forensic-Ready AI}
+
+When AI systems cause harm, determining root cause is critical. TEE-GPU provides cryptographic evidence:
+
+\textbf{Case Study:} Self-driving car accident.
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Question: Which model version was running? Was it certified?
+    \item With TEE: Attestation log provides cryptographic proof
+    \item Without TEE: Manufacturer self-reports (trust required)
+    \item Legal Impact: Attestation admissible as evidence in court
+\end{itemize}
+
+This shift to cryptographic evidence raises the bar for AI accountability.
+
+\subsection{Limitations and Challenges}
+
+We honestly assess what TEE-GPU does \emph{not} solve:
+
+\subsubsection{Training-Time Verification}
+
+Our system verifies \emph{inference}, not training. Open challenges:
+
+\textbf{Training Provenance:} How to prove model was trained on specific dataset with specific procedure? Challenges:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Multi-GPU/multi-node training requires coordinated attestation
+    \item Long training jobs (weeks/months) increase attack surface
+    \item Checkpoint integrity across time
+    \item Gradient updates are stochastic (hard to verify reproducibility)
+\end{itemize}
+
+\textbf{Possible Directions:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Checkpoint attestation: Periodically attest intermediate model states
+    \item Differential privacy certificates: Prove DP-SGD was applied correctly
+    \item Federated learning with TEE aggregator (Section~\ref{sec:open-fl})
+\end{itemize}
+
+\subsubsection{Model Correctness vs. Identity}
+
+TEE proves \emph{which model} ran, not whether the model is \emph{good}. Orthogonal problems:
+
+\textbf{Backdoor Detection:} Malicious weights inserted during training won't be detected by attestation. Need complementary techniques:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Adversarial testing~\cite{goldblum2022dataset}
+    \item Activation clustering~\cite{chen2018detecting}
+    \item Formal verification of network properties~\cite{katz2017reluplex}
+\end{itemize}
+
+\textbf{Model Quality:} Attestation doesn't prove model accuracy or fairness. Still need:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Benchmark evaluation (MMLU, etc.)
+    \item Fairness audits (demographic parity, equal opportunity)
+    \item Human evaluation for subjective quality
+\end{itemize}
+
+\textbf{Division of Labor:} TEE provides infrastructure guarantees (identity, execution integrity). Quality and safety require algorithmic techniques. Both are necessary, neither is sufficient alone.
+
+\subsubsection{Hardware Vulnerabilities}
+
+TEE security relies on hardware manufacturers (NVIDIA, Intel, AMD). Known challenges:
+
+\textbf{Side-Channel Attacks:} Spectre~\cite{kocher2019spectre}, Meltdown~\cite{lipp2018meltdown}, and variants can leak data through timing, cache, or speculative execution.
+
+\textbf{Mitigation Strategies:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Hardware improvements:} Manufacturers continuously patch vulnerabilities
+    \item \emph{Software defenses:} Constant-time implementations, noise injection
+    \item \emph{Multi-TEE redundancy:} Run on multiple vendors' TEEs, compare outputs
+    \item \emph{Economic analysis:} Cost of attack vs. value of data
+\end{itemize}
+
+For ultra-high-stakes applications (national security, billion-dollar trades), additional defenses beyond TEE are warranted.
+
+\textbf{Philosophical Point:} Perfect security is impossible. TEE raises the bar significantly---attacks now require hardware exploitation, not simple data exfiltration. For most applications, this is sufficient.
+
+\subsubsection{Vendor Trust}
+
+We must trust hardware manufacturers not to include backdoors. Is this reasonable?
+
+\textbf{Arguments For:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Reputation incentive:} Backdoor discovery would devastate company valuation
+    \item \emph{Technical difficulty:} Undetectable backdoors are extremely hard to implement
+    \item \emph{Regulatory oversight:} Government scrutiny of critical infrastructure
+    \item \emph{Independent audits:} Academic and industry researchers analyze implementations
+\end{itemize}
+
+\textbf{Risk Mitigation:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Vendor diversity:} Use multiple vendors (NVIDIA, Intel, AMD)
+    \item \emph{Open specifications:} Published TEE specs enable scrutiny
+    \item \emph{Anomaly detection:} Monitor for unexpected behavior
+\end{itemize}
+
+This trust assumption is unavoidable for hardware-based security. The question is whether it's better than trusting software providers alone (current status quo). We argue yes.
+
+\subsection{Open Research Problems}
+
+We identify research directions for the ML community:
+
+\subsubsection{Efficient Approximate Verification}
+\label{sec:open-approx}
+
+\textbf{Problem:} Can we verify neural network inference with even lower overhead using statistical sampling?
+
+\textbf{Approach:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Verify random subset of neurons/layers
+    \item Use statistical guarantees (confidence intervals)
+    \item TEE provides ground truth for sampling calibration
+\end{itemize}
+
+\textbf{Trade-off:} Lower overhead ($<$1\%) but probabilistic guarantee (99.9\% confidence).
+
+\textbf{Research Questions:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item How many samples needed for desired confidence?
+    \item Which layers are most critical to verify?
+    \item Can adversary evade sampling-based verification?
+\end{itemize}
+
+\subsubsection{Privacy-Utility Trade-offs with TEE + DP}
+
+\textbf{Problem:} TEE protects query privacy, DP protects training data privacy. How do they interact?
+
+\textbf{Hypothesis:} TEE reduces DP noise needed for same privacy guarantee.
+
+\textbf{Formal Analysis Needed:}
+\begin{equation}
+\epsilon_{\text{total}} = f(\epsilon_{\text{DP}}, \text{TEE\_guarantee})
+\end{equation}
+
+If TEE prevents certain attack vectors, we can use larger $\epsilon_{\text{DP}}$ (less noise, better utility) while maintaining overall privacy.
+
+\textbf{Impact:} Better accuracy for privacy-preserving AI (healthcare, finance).
+
+\subsubsection{Byzantine-Robust Federated Learning}
+\label{sec:open-fl}
+
+\textbf{Problem:} In federated learning, how many malicious clients can a TEE aggregator tolerate?
+
+\textbf{Current State:} Aggregators are trusted, but can be compromised or malicious.
+
+\textbf{TEE-Enhanced Approach:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Aggregator runs in TEE, proving correct aggregation
+    \item TEE enforces robust aggregation rules (median, trimmed mean)
+    \item Attestation proves no gradient leakage
+\end{itemize}
+
+\textbf{Research Questions:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Byzantine tolerance bounds with TEE guarantees?
+    \item Can TEE detect poisoned gradients?
+    \item Performance at scale (1000s of clients)?
+\end{itemize}
+
+\textbf{Applications:} Medical research (hospitals collaborate without sharing patient data), financial modeling (banks share insights without revealing strategies).
+
+\subsubsection{TEE-Assisted Mechanistic Interpretability}
+
+\textbf{Problem:} Can we analyze proprietary models' internal mechanisms without violating IP?
+
+\textbf{Setup:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Model runs in TEE, weights never leave
+    \item Interpretability tools (ROME~\cite{meng2022locating}, MEMIT~\cite{meng2023mass}) run inside TEE
+    \item Researchers get interpretability results (which neurons activate, causal graphs)
+    \item But cannot extract full weights
+\end{itemize}
+
+\textbf{Benefit:} Understand black-box models without compromising IP. Critical for AI safety research on closed models.
+
+\textbf{Challenges:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Define what information can be released without leaking weights
+    \item Prevent inference attacks through interpretability results
+    \item Balance transparency vs. IP protection
+\end{itemize}
+
+\subsubsection{Interpretable Attestation for End Users}
+
+\textbf{Problem:} Attestation reports are cryptographic objects, not user-friendly.
+
+\textbf{Gap:} Non-technical users (doctors, lawyers, patients) need to verify AI, but can't parse attestation reports.
+
+\textbf{Needed:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Visual attestation dashboards ("traffic light" indicators)
+    \item Natural language explanation: "This diagnosis came from FDA-approved model XYZ, version 2.1, using standard configuration"
+    \item Browser extensions for automatic verification
+    \item Mobile app for on-the-go verification
+\end{itemize}
+
+\textbf{Research Questions:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item How to explain cryptographic guarantees to non-experts?
+    \item What information is most important for users?
+    \item How to design verification UX that doesn't overwhelm?
+\end{itemize}
+
+\textbf{Impact:} Bridge gap between cryptographic security and usability. Enable mainstream adoption of verifiable AI.
+
+\subsection{Broader Implications}
+
+\subsubsection{Regulatory Compliance}
+
+EU AI Act~\cite{euaiact2024}, FDA regulations for medical AI, and financial services rules increasingly require documentation and audit trails. TEE-GPU provides technical infrastructure for compliance:
+
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Immutable audit logs:} Satisfy record-keeping requirements
+    \item \emph{Independent verification:} Regulators can audit without trust
+    \item \emph{Real-time monitoring:} Detect non-compliance immediately
+    \item \emph{Reduced compliance costs:} Automated verification vs. manual audits
+\end{itemize}
+
+\subsubsection{Market Dynamics}
+
+Verifiable AI could reshape AI services market:
+
+\textbf{Premium Tier:} Providers charge more for verifiable services (healthcare, finance). Lower liability risk justifies premium.
+
+\textbf{Competitive Pressure:} Once verification is available, providers who don't offer it may lose high-stakes customers.
+
+\textbf{Insurance:} Lower premiums for verifiable AI (reduced risk of fraud, errors).
+
+\textbf{Certification:} Third-party certifiers emerge (like SSL certificate authorities) to verify AI providers' attestation infrastructure.
+
+\subsubsection{Societal Impact}
+
+\textbf{Power Rebalancing:} Shifts power from AI providers to users. Users can verify, not just trust.
+
+\textbf{Whistleblower Protection:} Users who detect misbehavior have cryptographic proof, making whistleblowing safer and more credible.
+
+\textbf{Algorithmic Accountability:} When AI causes harm, cryptographic evidence enables meaningful accountability (lawsuits, regulation, public pressure).
+
+\textbf{Trust in AI:} Paradoxically, making trust verifiable may increase overall trust in AI systems by providing recourse when things go wrong.
+
+\subsection{Summary}
+
+TEE-GPU is not a silver bullet for AI safety. It provides \emph{infrastructure-level guarantees} (model identity, execution integrity, audit trails) that complement \emph{algorithmic techniques} (fairness, robustness, interpretability).
+
+The key insight: Current AI safety research often assumes honest execution. TEE makes honesty verifiable, not assumed. This shift enables new approaches to governance, accountability, and trust in AI systems.
+
+Open problems remain, especially in training-time verification, model correctness detection, and hardware security. However, for inference-time verification---which covers most production AI interactions---TEE-GPU provides a practical path forward.

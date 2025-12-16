@@ -1,0 +1,86 @@
+\section{Introduction}
+\label{sec:introduction}
+
+When users interact with AI systems like ChatGPT, Claude, or Gemini, they must trust the service provider's claims about which model is processing their queries. However, they have no cryptographic proof of the model's identity, the configuration used, or whether outputs are authentic. This trust assumption creates a fundamental vulnerability: providers can substitute models to reduce costs, apply hidden demographic-based filters, or serve different models to different users---all without detection.
+
+Consider a healthcare provider using an AI system for medical diagnosis recommendations. The provider subscribes to a service advertising state-of-the-art diagnostic capabilities powered by a 70-billion parameter model. In reality, the service provider might:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Serve a smaller 8-billion parameter model to reduce inference costs
+    \item Apply undisclosed safety filters that vary by patient demographics
+    \item Switch between models for A/B testing without informed consent
+    \item Serve a backdoored model to specific users or queries
+\end{itemize}
+
+When a misdiagnosis occurs, there is no forensic evidence to determine which model was actually used, what configuration was applied, or whether the output was tampered with. The healthcare provider has no recourse beyond trusting the AI service's post-hoc claims.
+
+\subsection{The Model Identity Problem}
+
+We term this the \emph{model identity problem}: the inability of users to cryptographically verify what model they are interacting with. This problem has three critical dimensions:
+
+\textbf{Model Substitution.} Service providers can silently substitute models for various reasons: cost optimization (serving cheaper models while charging for expensive ones), load balancing (degrading to smaller models under high load), or experimentation (A/B testing different models without disclosure). Recent observations of ``GPT-4 degradation''~\cite{chen2023chatgpt} sparked widespread user concerns, but users had no way to verify whether the model itself changed or whether they were experiencing confirmation bias.
+
+\textbf{Configuration Opacity.} Even when the correct model is served, the inference configuration (temperature, top-p, presence penalty, safety filters) can dramatically affect outputs. Providers might apply different configurations to different users, implement hidden demographic-based filtering, or modify safety thresholds without disclosure. Current systems provide no mechanism to verify that the claimed configuration matches actual execution.
+
+\textbf{Output Authenticity.} When AI systems produce harmful or erroneous outputs, determining whether the output genuinely came from the claimed model becomes crucial for accountability. Post-processing, prompt injection at the infrastructure level, or complete output fabrication are all possible but undetectable under current architectures.
+
+\subsection{Why Current Approaches Fall Short}
+
+Existing approaches to AI transparency and accountability fail to address the model identity problem:
+
+\textbf{Self-Reported Documentation.} Model cards~\cite{mitchell2019model} and API documentation rely on provider honesty with no enforcement mechanism. While valuable for documentation, they provide no runtime guarantees.
+
+\textbf{Behavioral Testing.} Model fingerprinting~\cite{lukas2019deep} and capability testing can infer model identity from behavior, but require many queries (expensive), provide only statistical guarantees (incomplete), and can be gamed by sophisticated adversaries (unreliable). Furthermore, behavioral approaches cannot verify individual inferences in real-time.
+
+\textbf{Periodic Audits.} Third-party audits provide point-in-time verification but cannot guarantee continuous compliance. Providers can behave correctly during audits while deviating during normal operation.
+
+\textbf{Cryptographic Approaches.} While zero-knowledge proofs~\cite{liu2021zkml} and secure multi-party computation~\cite{mohassel2017secureml} can provide cryptographic guarantees, they impose 100-1000× overhead for deep learning workloads---impractical for real-time inference with large language models.
+
+\subsection{Our Approach: Runtime Verifiable AI}
+
+We introduce \emph{runtime verifiable AI} using Trusted Execution Environments (TEEs) on GPUs. TEEs provide hardware-isolated computation with cryptographic attestation that proves code identity and execution integrity. Recent GPU architectures (NVIDIA H100/H200 Hopper) extend TEE capabilities to accelerators, enabling confidential computing for AI workloads.
+
+Our system provides users with cryptographic proof of:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \textbf{Model Identity:} Hash of model weights matches claimed model
+    \item \textbf{Code Integrity:} Inference implementation matches verified code
+    \item \textbf{Configuration:} Runtime parameters (temperature, filters, etc.)
+    \item \textbf{Output Binding:} Cryptographic link between query and response
+\end{itemize}
+
+Crucially, verification happens \emph{during runtime} with negligible overhead while preserving \emph{query privacy}---users can verify without revealing their inputs to third parties.
+
+\subsection{Contributions}
+
+This paper makes the following contributions:
+
+\textbf{1. Trust Hierarchy Framework} (Section~\ref{sec:framework}). We formalize three levels of verification for AI systems, from no verification (status quo) to cryptographic verification (our approach), and map real-world use cases to required trust levels.
+
+\textbf{2. System Design} (Section~\ref{sec:system}). We present an architecture for runtime verifiable AI that combines TEE attestation with privacy-preserving verification protocols and tamper-evident audit trails.
+
+\textbf{3. Comprehensive Evaluation} (Section~\ref{sec:evaluation}). Through experiments on NVIDIA H200 GPUs, we demonstrate:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Less than 7\% overhead for typical conversational AI workloads
+    \item 100\% detection of model substitution attacks with 5ms overhead
+    \item Practical audit trail generation for compliance and forensics
+    \item Near-zero overhead for large models (70B parameters)
+\end{itemize}
+
+\textbf{4. Research Agenda} (Section~\ref{sec:discussion}). We identify open problems in verified training, Byzantine-robust aggregation, privacy-utility trade-offs, and TEE-assisted interpretability.
+
+\subsection{Impact and Implications}
+
+Runtime verifiable AI addresses critical needs across multiple domains:
+
+\textbf{Healthcare.} Regulatory frameworks (HIPAA, FDA) increasingly require documentation and audit trails for AI-assisted medical decisions. Our system provides cryptographic evidence of which model was used and under what configuration.
+
+\textbf{Financial Services.} Algorithmic trading and credit decisions require explainability and accountability. Runtime verification enables forensic investigation of AI decisions with cryptographic proof.
+
+\textbf{Content Moderation.} Transparency in content moderation requires proving that decisions follow stated policies. Our system enables independent verification without revealing user content.
+
+\textbf{AI Governance.} The EU AI Act and similar regulations mandate transparency and accountability. Runtime verification provides technical infrastructure for compliance.
+
+More broadly, this work challenges the AI industry's ``trust us'' model by demonstrating that ``verify yourself'' is technically practical. Just as HTTPS transformed web security by making trust verifiable, TEE-GPU can transform AI by making model identity and inference verifiable.
+
+\subsection{Scope and Limitations}
+
+This work focuses on \emph{inference-time} verification for large language models. We do not address training-time verification (orthogonal problem requiring different techniques), model correctness (we verify identity, not quality), or hardware-level attacks (we assume TEE hardware provides claimed isolation). Section~\ref{sec:discussion} discusses these limitations in detail and outlines future research directions.

@@ -1,0 +1,194 @@
+\section{Framework: Trust Hierarchy for AI Systems}
+\label{sec:framework}
+
+We introduce a framework that categorizes AI verification approaches into three levels, each providing different security guarantees with corresponding trade-offs. This hierarchy helps practitioners select appropriate verification mechanisms based on their trust requirements and performance constraints.
+
+\subsection{Level 0: No Verification}
+
+\textbf{Definition.} Users trust the service provider's claims about model identity, configuration, and outputs without any verification mechanism.
+
+\textbf{Current State.} This describes most production AI systems today, including ChatGPT, Claude, Gemini, and commercial AI APIs. Users rely entirely on provider reputation and documentation.
+
+\textbf{Trust Assumptions:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Provider honestly reports model identity and capabilities
+    \item Provider applies claimed safety measures and filtering
+    \item Provider does not tamper with inputs or outputs
+    \item Provider does not discriminate based on user characteristics
+    \item Provider's infrastructure is secure from compromise
+\end{itemize}
+
+\textbf{Advantages:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Zero verification overhead
+    \item Simple integration (standard API calls)
+    \item No additional infrastructure required
+    \item Fast time-to-market for applications
+\end{itemize}
+
+\textbf{Risks and Limitations:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Model substitution:} Provider can serve cheaper models while charging premium prices
+    \item \emph{Hidden bias:} Undetectable demographic-based filtering or output manipulation
+    \item \emph{Configuration opacity:} No guarantee that claimed inference parameters are used
+    \item \emph{Plausible deniability:} No forensic evidence when harmful outputs occur
+    \item \emph{Lock-in:} Users have no recourse if provider behavior changes
+\end{itemize}
+
+\textbf{When Appropriate:} Low-stakes applications where convenience outweighs verification needs (casual chatbots, creative writing assistants, entertainment).
+
+\subsection{Level 1: Behavioral Verification}
+
+\textbf{Definition.} Users infer model identity and configuration by testing observable behavior, using statistical or heuristic methods to detect anomalies.
+
+\textbf{Approaches:}
+
+\textit{Model Fingerprinting~\cite{lukas2019deep}.} Send carefully crafted queries and check if responses match expected patterns. Different models produce different outputs for the same prompts, creating a behavioral ``fingerprint.''
+
+\textit{Capability Testing.} Evaluate performance on standardized benchmarks (MMLU, HumanEval, etc.) to verify claimed capabilities. Significant performance gaps suggest model substitution.
+
+\textit{Consistency Checking.} Verify that deterministic queries (temperature=0) produce identical outputs across time. Inconsistency may indicate model changes.
+
+\textit{Adversarial Probing.} Test for known model vulnerabilities or jailbreaks specific to certain model versions.
+
+\textbf{Advantages:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item No special hardware or provider cooperation required
+    \item Can be applied to any black-box API
+    \item Detects coarse-grained model substitution
+    \item Establishes baseline for acceptable behavior
+\end{itemize}
+
+\textbf{Limitations:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{High cost:} Requires many queries (100s-1000s) for statistical confidence
+    \item \emph{Indirect:} Infers identity from behavior, not direct cryptographic proof
+    \item \emph{Incomplete coverage:} Cannot verify every aspect of model or configuration
+    \item \emph{Gameable:} Sophisticated adversaries can mimic expected behavior
+    \item \emph{Not real-time:} Cannot verify individual inferences as they happen
+    \item \emph{No privacy:} Test queries may reveal verification strategy
+    \item \emph{Detection delay:} Hours or days to accumulate sufficient evidence
+\end{itemize}
+
+\textbf{When Appropriate:} Medium-stakes applications requiring some verification (research reproducibility, content moderation auditing, detecting major model changes).
+
+\subsection{Level 2: Cryptographic Verification}
+
+\textbf{Definition.} Hardware or cryptographic mechanisms provide direct, cryptographically unforgeable proof of model identity, code integrity, and inference correctness.
+
+\textbf{Approaches:}
+
+\textit{Zero-Knowledge Proofs (ZK-SNARKs)~\cite{liu2021zkml}.} Generate mathematical proofs that inference was computed correctly without revealing model weights. Provides strongest theoretical guarantees but impractical for large models (10000$\times$ overhead).
+
+\textit{Secure Multi-Party Computation~\cite{mohassel2017secureml}.} Distribute computation across multiple parties such that no single party sees data or model. Prevents collusion but requires high communication overhead (1000$\times$ slowdown).
+
+\textit{Trusted Execution Environments (Our Approach).} Hardware-isolated computation with cryptographic attestation proving code identity. Practical overhead ($<$7\%) but requires trusting hardware manufacturer.
+
+\textbf{Advantages of TEE-Based Approach:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Direct proof:} Cryptographic hash of model weights, not behavioral inference
+    \item \emph{Real-time:} Verify each inference as it happens (5ms overhead)
+    \item \emph{Complete coverage:} Verify model, code, configuration, and outputs
+    \item \emph{Unforgeable:} Based on hardware root of trust, not software checks
+    \item \emph{Privacy-preserving:} Users verify without revealing queries to third parties
+    \item \emph{Audit trail:} Immutable log for compliance and forensics
+    \item \emph{Practical overhead:} $<$7\% for typical workloads, near-zero for large models
+\end{itemize}
+
+\textbf{Limitations:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Requires TEE-capable hardware (NVIDIA H100/H200, Intel TDX, AMD SEV-SNP)
+    \item Trust in hardware manufacturer (NVIDIA, Intel, AMD)
+    \item Vulnerable to undiscovered hardware vulnerabilities
+    \item Does not verify model quality or correctness, only identity
+    \item Does not prevent training-time attacks (backdoored weights)
+\end{itemize}
+
+\textbf{When Appropriate:} High-stakes applications requiring cryptographic proof (healthcare diagnosis, financial advice, legal discovery, regulatory compliance, forensic investigation).
+
+\subsection{Use Case Mapping}
+
+Table~\ref{tab:use-case-mapping} maps common AI application domains to recommended verification levels based on regulatory requirements, liability concerns, and performance constraints.
+
+\begin{table}[t]
+\centering
+\caption{Recommended verification levels by use case}
+\label{tab:use-case-mapping}
+\small
+\begin{tabular}{@{}llp{3.5cm}@{}}
+\toprule
+\textbf{Use Case} & \textbf{Level} & \textbf{Rationale} \\
+\midrule
+Casual chatbot & L0 & Low stakes, convenience matters \\
+Creative writing & L0 & Output quality more important than verification \\
+\midrule
+Research experiments & L1 & Reproducibility requires some verification \\
+Content moderation & L1-L2 & Transparency needed, but scale matters \\
+Educational tools & L1 & Verification helps detect capability changes \\
+\midrule
+Healthcare diagnosis & \textbf{L2} & Regulatory compliance (FDA, HIPAA) \\
+Financial advice & \textbf{L2} & Fiduciary duty, audit requirements \\
+Legal discovery & \textbf{L2} & Court evidence must be cryptographically provable \\
+Autonomous vehicles & \textbf{L2} & Safety-critical, liability concerns \\
+Government services & \textbf{L2} & Public accountability requirements \\
+Clinical trials & \textbf{L2} & Data integrity for FDA approval \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Verification Requirements Analysis}
+
+We formalize the properties required at each level using a set of \emph{trust axioms}:
+
+\begin{description}[leftmargin=*,labelindent=0pt]
+    \item[A1. Computation Integrity] Outputs match claimed computation on given inputs
+    \item[A2. Data Confidentiality] Inputs/outputs not leaked to unauthorized parties
+    \item[A3. Code Authenticity] Verified code is what's actually running
+    \item[A4. Censorship Resistance] Computation cannot be blocked by single party
+    \item[A5. Independent Auditability] Third parties can verify without trust
+\end{description}
+
+Table~\ref{tab:axiom-support} shows which axioms are satisfied by each verification level.
+
+\begin{table}[t]
+\centering
+\caption{Trust axioms satisfied by each verification level}
+\label{tab:axiom-support}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+\textbf{Level} & \textbf{A1} & \textbf{A2} & \textbf{A3} & \textbf{A4} & \textbf{A5} \\
+\midrule
+L0: No Verification & \ding{55} & \ding{55} & \ding{55} & \ding{55} & \ding{55} \\
+L1: Behavioral & $\sim$ & \ding{55} & $\sim$ & \ding{55} & $\sim$ \\
+L2: Cryptographic & \checkmark & \checkmark & \checkmark & $\sim$ & \checkmark \\
+\bottomrule
+\multicolumn{6}{l}{\small \checkmark = satisfied, $\sim$ = partially satisfied, \ding{55} = not satisfied}
+\end{tabular}
+\end{table}
+
+\textbf{Analysis:} Level 2 verification provides the strongest guarantees, satisfying all axioms except full censorship resistance (still depends on hardware availability). This makes it suitable for high-stakes applications where cryptographic proof is essential.
+
+\subsection{Economic Considerations}
+
+The choice of verification level involves economic trade-offs:
+
+\textbf{Level 0:} Lowest cost for provider (no verification overhead) and user (simple integration). Suitable when reputation and market competition provide sufficient incentive for honest behavior.
+
+\textbf{Level 1:} Moderate cost for users (testing infrastructure, query expenses) but no additional cost for providers. Cost-effective when occasional spot-checks suffice.
+
+\textbf{Level 2:} Higher infrastructure cost (TEE-capable hardware) but low per-query cost ($<$7\% overhead). Fixed costs amortize over high-volume deployments. Enables premium pricing for verifiable AI services.
+
+\textbf{Market Differentiation:} Level 2 verification enables new business models:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Verifiable AI marketplaces:} Users pay premium for cryptographically verifiable service
+    \item \emph{Regulatory compliance as a service:} Built-in audit trails reduce compliance costs
+    \item \emph{Liability insurance:} Verifiable execution reduces insurer risk, lowering premiums
+    \item \emph{Multi-party computation:} Competing organizations share sensitive data through neutral TEE
+\end{itemize}
+
+\subsection{Summary}
+
+Our three-level trust hierarchy provides a principled framework for reasoning about AI verification. Level 0 (trust provider) describes the status quo. Level 1 (behavioral testing) adds statistical verification at moderate cost. Level 2 (cryptographic proof) provides the strongest guarantees at practical overhead levels.
+
+The key insight is that \emph{different applications have different verification needs}. Not all AI applications require Level 2, but for high-stakes domains---healthcare, finance, legal, safety-critical systems---cryptographic verification is essential. TEE-GPU makes Level 2 verification practical for the first time.

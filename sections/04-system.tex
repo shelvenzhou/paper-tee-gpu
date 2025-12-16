@@ -1,0 +1,294 @@
+\section{System Design}
+\label{sec:system}
+
+This section presents our system architecture for runtime verifiable AI. We describe the attestation protocol, privacy guarantees, and audit trail design.
+
+\subsection{Architecture Overview}
+
+Figure~\ref{fig:architecture} shows our system architecture. The key components are:
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\columnwidth]{figures/architecture}
+\caption{System architecture for runtime verifiable AI. User clients communicate with the TEE Gateway, which verifies attestation and routes requests to Model Servers running in GPU TEEs. All communication is encrypted end-to-end.}
+\label{fig:architecture}
+\end{figure}
+
+\textbf{User Client.} Sends encrypted queries and verifies attestation reports. No special hardware required---verification uses standard cryptographic libraries.
+
+\textbf{TEE Gateway.} Runs in CPU TEE (Intel TDX), handles authentication, rate limiting, and attestation generation. Acts as trusted entry point to the system.
+
+\textbf{Model Server.} Runs in GPU TEE (NVIDIA H200 with TEE mode enabled), performs actual inference. Model weights never leave TEE unencrypted.
+
+\textbf{Attestation Service.} Verifies TEE quotes using manufacturer root of trust (NVIDIA, Intel certificates). Can be operated independently for zero-trust verification.
+
+\textbf{Audit Log.} Tamper-evident append-only log storing attestation reports for compliance and forensics.
+
+\subsection{Attestation Protocol}
+
+Our attestation protocol provides cryptographic proof of model identity and inference correctness.
+
+\subsubsection{Attestation Report Contents}
+
+An attestation report includes:
+
+\begin{small}
+\begin{verbatim}
+AttestationReport {
+  // Model identity
+  model_hash: SHA256(weights)
+  model_metadata: {
+    name: "Llama-3.1-70B",
+    version: "2024-10",
+    size_params: 70B
+  }
+
+  // Code identity
+  code_hash: SHA256(inference_code)
+  framework: "PyTorch 2.1 + vLLM 0.5.4"
+
+  // Configuration
+  config: {
+    temperature: 0.7,
+    top_p: 0.9,
+    max_tokens: 2048,
+    safety_filter: "default-v1.2"
+  }
+
+  // Query/response binding
+  query_hash: SHA256(user_query)
+  response_hash: SHA256(model_output)
+
+  // TEE measurements
+  tdx_quote: { /* Intel TDX measurements */ }
+  gpu_quote: { /* NVIDIA H200 measurements */ }
+
+  // Metadata
+  timestamp: 2025-02-15T10:30:00Z
+  hardware_id: "H200-SXM-941A"
+
+  // Signature
+  signature: Sign_TEE(above_fields)
+}
+\end{verbatim}
+\end{small}
+
+\textbf{Key Properties:}
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Model binding:} Hash cryptographically links report to specific model weights
+    \item \emph{Query binding:} Hash links response to specific user query
+    \item \emph{Temporal binding:} Timestamp prevents replay attacks
+    \item \emph{Configuration inclusion:} Full inference parameters are attested
+    \item \emph{Hardware identity:} Verifiable chain to manufacturer root of trust
+\end{itemize}
+
+\subsubsection{Verification Protocol}
+
+Users verify attestation reports in three steps:
+
+\textbf{Step 1: Signature Verification.}
+\begin{algorithmic}[1]
+\STATE Obtain Intel/NVIDIA root certificates (public keys)
+\STATE Extract signature from attestation report
+\STATE Verify $\text{Verify}_{PK_{\text{root}}}(\text{signature}, \text{report})$
+\STATE If invalid, reject (forged attestation)
+\end{algorithmic}
+
+\textbf{Step 2: Measurement Verification.}
+\begin{algorithmic}[1]
+\STATE Compute expected model hash: $H_{\text{model}} = \text{SHA256}(\text{weights})$
+\STATE Compute expected code hash: $H_{\text{code}} = \text{SHA256}(\text{inference\_code})$
+\STATE Extract $H_{\text{model}}^{\text{attest}}$ and $H_{\text{code}}^{\text{attest}}$ from report
+\STATE If $H_{\text{model}} \neq H_{\text{model}}^{\text{attest}}$ or $H_{\text{code}} \neq H_{\text{code}}^{\text{attest}}$, reject
+\end{algorithmic}
+
+\textbf{Step 3: Configuration Verification.}
+\begin{algorithmic}[1]
+\STATE Extract configuration from report
+\STATE Compare with expected/claimed configuration
+\STATE If mismatch, alert user (may be acceptable or may indicate attack)
+\end{algorithmic}
+
+This protocol takes $<$1ms on commodity hardware (laptop, smartphone) and requires no special computation.
+
+\subsubsection{Pre-Inference vs. Post-Inference Verification}
+
+\textbf{Pre-Inference Verification.} Before sending query, user requests attestation of model identity. Verifies correct model is loaded and ready. Overhead: 5ms (amortized over batch of queries).
+
+\textbf{Post-Inference Verification.} After receiving response, user verifies attestation including query/response hashes. Proves output came from attested model. Overhead: $<$1ms per query.
+
+\textbf{Selective Verification.} Users can choose verification frequency:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Every query:} Maximum security, 7\% overhead
+    \item \emph{Periodic:} Verify every 10th query, 0.7\% amortized overhead
+    \item \emph{Sampling:} Random spot checks, adjustable overhead
+\end{itemize}
+
+\subsection{Privacy Guarantees}
+
+Our system preserves privacy through three mechanisms:
+
+\subsubsection{End-to-End Encryption}
+
+User queries are encrypted before leaving the client and decrypted only inside the TEE:
+
+\begin{algorithmic}[1]
+\STATE \textbf{Client:} Generate ephemeral key pair $(sk_u, pk_u)$
+\STATE \textbf{Client:} Encrypt query: $c = \text{Enc}_{pk_{\text{TEE}}}(\text{query})$
+\STATE \textbf{Client:} Send $(c, pk_u)$ to TEE Gateway
+\STATE \textbf{TEE:} Decrypt: $\text{query} = \text{Dec}_{sk_{\text{TEE}}}(c)$
+\STATE \textbf{TEE:} Perform inference: $\text{response} = \text{Model}(\text{query})$
+\STATE \textbf{TEE:} Encrypt response: $c' = \text{Enc}_{pk_u}(\text{response})$
+\STATE \textbf{TEE:} Send $(c', \text{attestation})$ to client
+\STATE \textbf{Client:} Decrypt: $\text{response} = \text{Dec}_{sk_u}(c')$
+\end{algorithmic}
+
+Query content is never exposed outside the TEE boundary, even to the service provider.
+
+\subsubsection{Selective Disclosure in Attestation}
+
+Attestation reports include \emph{hashes} of queries/responses, not plaintext:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Third parties can verify attestation integrity (signature valid)
+    \item But cannot learn query/response content (pre-image resistance of SHA-256)
+    \item User can optionally reveal plaintext to prove specific interaction
+\end{itemize}
+
+This enables \emph{privacy-preserving auditability}: auditors verify system behavior without accessing user data.
+
+\subsubsection{Differential Privacy Integration}
+
+Our system can be combined with differential privacy~\cite{abadi2016deep} for defense-in-depth:
+
+\textbf{DP During Inference.} Add calibrated noise to activations:
+\begin{equation}
+\text{output} = \text{Model}(\text{query}) + \text{Laplace}(0, \Delta f / \epsilon)
+\end{equation}
+where $\epsilon$ is the privacy budget and $\Delta f$ is sensitivity.
+
+\textbf{Benefit of TEE + DP.} TEE prevents leakage of query plaintext, DP prevents leakage of training data through model outputs. Combined, they provide multi-layer privacy:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item TEE $\Rightarrow$ query privacy from infrastructure
+    \item DP $\Rightarrow$ training data privacy from model outputs
+    \item TEE + DP $\Rightarrow$ comprehensive privacy with lower DP noise
+\end{itemize}
+
+\subsection{Audit Trail Design}
+
+For regulatory compliance and forensics, we provide tamper-evident audit trails.
+
+\subsubsection{Log Structure}
+
+Each log entry contains:
+\begin{small}
+\begin{verbatim}
+LogEntry {
+  entry_id: uint64
+  prev_hash: SHA256(previous_entry)
+  attestation: AttestationReport
+  merkle_root: SHA256(merkle_tree)
+  timestamp: 2025-02-15T10:30:00Z
+  signature: Sign_TEE(this_entry)
+}
+\end{verbatim}
+\end{small}
+
+Properties:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item \emph{Append-only:} Cannot modify past entries (hash chain)
+    \item \emph{Tamper-evident:} Any modification breaks hash chain
+    \item \emph{Efficient verification:} Merkle tree enables O(log N) proofs
+\end{itemize}
+
+\subsubsection{Audit Scenarios}
+
+\textbf{Compliance Audit.} Regulator requests proof that all inferences in date range [T1, T2] used certified model version V:
+
+\begin{algorithmic}[1]
+\STATE Auditor retrieves log entries for [T1, T2]
+\STATE For each entry, verify:
+\STATE \quad - Signature valid (not forged)
+\STATE \quad - model\_hash matches certified version V
+\STATE \quad - Configuration matches policy requirements
+\STATE \quad - Hash chain intact (no deletions)
+\STATE If all checks pass, system was compliant
+\end{algorithmic}
+
+\textbf{Incident Investigation.} Harmful output occurred; determine which model/configuration was used:
+
+\begin{algorithmic}[1]
+\STATE User provides query and response
+\STATE Compute $h_q = \text{SHA256}(\text{query})$, $h_r = \text{SHA256}(\text{response})$
+\STATE Search log for entry with matching hashes
+\STATE Extract model identity and configuration from attestation
+\STATE Forensic team can reconstruct exact conditions
+\end{algorithmic}
+
+\textbf{A/B Test Transparency.} Service provider claims no A/B testing; users verify:
+
+\begin{algorithmic}[1]
+\STATE Users collaborate to share attestation reports
+\STATE Check if all users received same model\_hash for same time period
+\STATE If different hashes appear, A/B testing detected
+\STATE Provider must explain discrepancy or face accountability
+\end{algorithmic}
+
+\subsubsection{Storage and Scalability}
+
+\textbf{Storage Requirements.} Each attestation report is ~1KB. For a service handling 1M queries/day:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Daily: 1 GB
+    \item Monthly: 30 GB
+    \item Yearly: 365 GB
+\end{itemize}
+
+This is manageable with modern storage systems. For very high-volume services, sampling or batching can reduce storage.
+
+\textbf{Verification Efficiency.} Using Merkle trees:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Single entry verification: O(log N) time, ~1ms for N=$10^9$
+    \item Range verification: O(log N + k) for k entries
+    \item Incremental updates: O(log N) per new entry
+\end{itemize}
+
+\subsection{Key Management}
+
+TEE keys are generated inside the hardware and never leave:
+
+\textbf{Attestation Keys.} Provisioned by manufacturer (NVIDIA, Intel) during production. Root certificates are public, enabling anyone to verify attestation.
+
+\textbf{Session Keys.} Generated freshly for each client session using ECDH key exchange:
+\begin{algorithmic}[1]
+\STATE TEE generates $(sk_{\text{TEE}}, pk_{\text{TEE}})$
+\STATE Client generates $(sk_u, pk_u)$
+\STATE Both compute shared secret: $K = \text{ECDH}(sk_{\text{TEE}}, pk_u) = \text{ECDH}(sk_u, pk_{\text{TEE}})$
+\STATE Derive encryption keys: $k_{\text{enc}} = \text{KDF}(K, \text{``encryption''})$
+\STATE All subsequent messages encrypted with $k_{\text{enc}}$
+\end{algorithmic}
+
+This provides forward secrecy: compromise of long-term keys does not reveal past session content.
+
+\subsection{Deployment Modes}
+
+Our system supports multiple deployment configurations:
+
+\textbf{Single-GPU Deployment.} Model fits in single H200 (up to 70B parameters). Simplest setup, lowest latency.
+
+\textbf{Multi-GPU Deployment (Future Work).} For larger models (400B+), requires TEE-to-TEE encrypted communication. Attestation must cover all GPUs in collective.
+
+\textbf{Federated Deployment.} Multiple TEE instances serve same model across geographic regions. Users can verify consistency using attestation reports.
+
+\textbf{Hybrid Deployment.} Critical inferences use TEE (verified), non-critical use standard GPUs (performance). Attestation indicates which mode was used.
+
+\subsection{Summary}
+
+Our system provides practical runtime verification through:
+\begin{itemize}[leftmargin=*,noitemsep,topsep=0pt]
+    \item Comprehensive attestation including model, code, and configuration
+    \item Efficient verification ($<$1ms user-side)
+    \item End-to-end encryption preserving query privacy
+    \item Tamper-evident audit trails for compliance and forensics
+    \item Flexible deployment modes for different scale requirements
+\end{itemize}
+
+The next section evaluates this design through experiments on NVIDIA H200 GPUs.
